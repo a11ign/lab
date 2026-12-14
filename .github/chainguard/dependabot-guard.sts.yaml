@@ -11,8 +11,8 @@
 # refused. It is not pinned to an actor, because `withdraw` runs when a PERSON pushes. Every job runs on `workflow_run` (not `pull_request_target`, which
 # GitHub refuses to start on a public repository by default: A11-534), which presents `...:ref:refs/heads/main`. `sub` carries IMMUTABLE ids.
 #
-# NOT MEASURED IN THIS REPOSITORY: a Dependabot-triggered `workflow_run` mint was measured under a11ign/agent-org's policy of this shape (`red`, run
-# 47400743809, 2026-12-04). If this one is refused, the mint step is red on main's Actions page, never silent.
+# MEASURED HERE: a Dependabot-triggered `workflow_run` mints with this subject and event (`red`, run 49223430437, 2026-12-14, under this file as it was
+# while it also admitted `pull_request_target`).
 issuer: https://token.actions.githubusercontent.com
 subject_pattern: repo:a11ign@320310787/lab@1388789618:ref:refs/heads/main
 claim_pattern:

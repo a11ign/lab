@@ -14,8 +14,7 @@
 # so a red test is a red `gate` and `main` requires that.
 #
 # ONE JOB ASKS THE REPOSITORY'S QUESTION, NOT THE EVENT'S PULL REQUEST'S. A pull request that was open before this file
-# merged has no `opened` left to fire, and a Dependabot pull request's own event runs with a read-only token. Listing
-# every open pull request on each push to `main` covers both, and arming is idempotent: a pull request already armed is skipped.
+# merged has no `opened` left to fire. Listing every open pull request on each push to `main` covers it, and arming is idempotent: a pull request already armed is skipped.
 # `workflow_dispatch` is the manual kick for a quiet repository; there is no `schedule`, because GitHub disables
 # scheduled workflows after 60 days without activity and a sweep that stops silently reads as slow reviewers.
 #
@@ -38,9 +37,9 @@
 # with no job, so nothing armed a pull request on `opened` or `ready_for_review`; only the sweep and an approving review armed one. The chairman chose to
 # leave GitHub's default on (2026-12-05). Arming before approval bought nothing: GitHub withholds the merge until the approving review is present, and that
 # review is itself a relay event. The sweep stays, for a pull request that was open before this file merged: it arms what is open on the next `push` to `main`
-# or manual kick. A pull request opened by Dependabot is armed by its approval (`dependabot-auto.yml`'s `approve` for a patch or minor update, a person's review
-# for any other), since its own pull-request event runs with a read-only token that cannot dispatch. `approve` rides `workflow_run` of `ci`, which GitHub does
-# start on a public repository. (`main`'s ruleset requires one approving review, so nothing merges unapproved either way.)
+# or manual kick. A pull request opened by Dependabot is armed by its approval too (`dependabot-auto.yml`'s `approve` for a patch or minor update, a person's review
+# for any other). `approve` rides `workflow_run` of `ci` and dispatches `arm-approved` itself. (`main`'s ruleset requires one approving review, so nothing merges
+# unapproved either way.)
 #
 # `unlabeled` IS AN ARMING EVENT. A pull request approved while it held a `hold:` label was refused by `arm-approved` at its approval, and no other event came
 # when the hold was lifted (agent-org#2158 and #2105 sat approved and CLEAN, unarmed, on 2026-12-05). Lifting a `hold:` label relays.
@@ -146,8 +145,8 @@ jobs:
     # REVIEW: an APPROVED review only; CHANGES_REQUESTED and COMMENTED do nothing, nor does a base other than `main` (`pull_request_review` has no
     # `branches:` filter). PULL REQUEST: not a draft (an approved draft is handed over by its approval), `edited` only for a base change, `unlabeled`
     # only for a `hold:` label. Either way a fork's head does nothing: its run gets a read-only token, and a fork's change is armed by a maintainer.
-    # A pull-request event that DEPENDABOT started is relayed like any other: its run may get a read-only token that cannot dispatch, which shows as a failed
-    # `relay` run and nothing else (`gate` does not wait for it). `dependabot-auto.yml`'s `approve` job hands a patch or minor one to `arm-approved` too.
+    # A pull-request event that DEPENDABOT started is relayed like any other: the `actions: write` below reaches its token (run 49223311982 dispatched).
+    # `dependabot-auto.yml`'s `approve` job hands a patch or minor one to `arm-approved` as well, once it has approved it.
     # The event name is checked first, as `github.event.pull_request` is null on any other event and `null == false` is TRUE in an Actions expression.
     if: >-
       github.event.pull_request.head.repo.full_name == github.repository && (
