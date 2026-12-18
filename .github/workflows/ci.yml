@@ -95,7 +95,7 @@ jobs:
       - uses: actions/checkout@v7
         # fetch-depth 2, not the default 1: `verify-affected-set.test.ts` runs rstest `--changed=HEAD~1`, which needs a parent (measured: depth 1 fails it, 2026-10-05).
         with: { repository: a11ign/a11ign, ref: "${{ env.CORE_REF }}", path: core, fetch-depth: 2 }
-      # The shared layout check (a11ign/toolchain, ADR 0043; a11ign/a11ign#4210, #4215): a single-package repository keeps its package at the root, with one README and no workspace file. It runs FIRST, so a
+      # The shared layout check (hey-proxie/toolchain, ADR 0043; a11ign/a11ign#4210, #4215): a single-package repository keeps its package at the root, with one README and no workspace file. It runs FIRST, so a
       # layout failure reads red without waiting for the install. The toolchain is installed by npm into the runner's temp directory, beside nothing: this repository has no lockfile and its manifest names packages
       # no registry holds, so `pnpm install` here cannot run. The bin has no shebang (`npx … layout-check` is handed to `sh` and dies with exit 2), so the module is run by path with `node`.
       - name: The layout check, on this repository's own tree
@@ -193,7 +193,7 @@ jobs:
         working-directory: core
 
   # A PULL REQUEST THAT CHANGES HOW THIS TREE INSTALLS DRY-RUNS THE RELEASE'S VERSION STEP (a11ign/agent-org#888; chairman, a11ign/agent-org#885 class 3 and a11ign/a11ign#4988; this repository's row
-  # a11ign/a11ign#5063). `release.yml` calls a11ign/toolchain's `release-per-merge.yml`, whose `version` job is the first thing a merge to `main` runs, and nothing on a pull request ran it: a change
+  # a11ign/a11ign#5063). `release.yml` calls hey-proxie/toolchain's `release-per-merge.yml`, whose `version` job is the first thing a merge to `main` runs, and nothing on a pull request ran it: a change
   # that broke it was found as a failed release. This job runs those commands in a scratch clone of the candidate tree and writes nothing: `contents: read`, no credential kept by the checkout, no push, no token.
   #
   # THIS REPOSITORY HAS NO LOCKFILE (a manifest that names packages no registry holds cannot have one; `ci-composition.test.ts` pins the absence, and pins that this file holds no frozen install), so the

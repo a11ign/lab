@@ -2,7 +2,7 @@ name: release
 
 # A RELEASE IS A GIT TAG, AND NOTHING ELSE (a11ign/a11ign#2703, #3134; chairman, a11ign/a11ign#928), AND IT IS CUT BY THE ONE SHARED WORKFLOW (a11ign/a11ign#3550, ADR 0043; row #3959).
 # lab is published to NO registry (`private: true`, "Never published" in its manifest); what a consumer pins is a TAG of this repository, `v<version>`. This file used to carry the whole
-# release in bash. It is now a CALLER of a11ign/toolchain's `release-per-merge.yml`, which reads what the last tag consumed, builds the release commit on no branch, checks the version and
+# release in bash. It is now a CALLER of hey-proxie/toolchain's `release-per-merge.yml`, which reads what the last tag consumed, builds the release commit on no branch, checks the version and
 # the CHANGELOG entry, pushes the tag (one atomic push, never forced) and creates the Release. Its own header holds the reasoning; it is not repeated here.
 #
 # `kind: tag` PUBLISHES NOTHING. The repository's one versioned package is the ROOT `package.json` (a11ign/a11ign#4215 flattened `packages/lab` into the root), so the shared workflow tags it `v<version>` with no
