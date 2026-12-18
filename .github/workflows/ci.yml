@@ -54,7 +54,7 @@ env:
   # and PAST CORE CUTS 4, 6 AND 9: `cc4dd7e09` (a11ign/a11ign#5082) stopped `prepare` laying the fleet and `959ebfe0e` (a11ign/a11ign#5084) the worker, and `23a179418` (a11ign/a11ign#5087) made `prepare` and `build` lay NOTHING and deleted `layers.json` and `scripts/lay-layer.ts`. So this file lays
   # what the core used to lay for it (control at `CONTROL_REF`, the fleet at `FLEET_REF`, the worker at `WORKER_REF`, below) and a bump that did not add them died at the `cp layers.json` step (measured 2026-10-13: `git cat-file -e 87d89fdec:layers.json` fails).
   # Why THIS sha and not core `main`: it is the floor the row names, and each commit after it moves what the lab's tests read (11 more at the time of writing). Measured on the laid layout at this sha, before the pull request's test changes: 3 of 1,660 `own` tests failed and `tsc` had 5 errors.
-  CORE_REF: 87d89fdec2c26b9fb3d2e8dd99160ec8c52f9dc1
+  CORE_REF: b51bfba29cc59355e919abe459ff02f30ff4f4a9
   # a11ign/a11ign#5400: THE CONTROL THIS REPOSITORY'S TESTS RUN AGAINST, named HERE and no longer by the core. Until now control was laid at whatever tag the core's `layers.json` pinned at `CORE_REF` (v0.5.3), and cut 9 (a11ign/a11ign#5087, 2026-10-12)
   # deleted that file, so no core commit pins control at or after v0.13.15, where `src/lab-carried.ts` first exists (control#87): a lab test importing it failed `tsc` and took `checks` red (a11ign/a11ign#5379). Moving `CORE_REF` cannot reach it.
   # A TAG of a11ign/control, cloned over the core's laid `packages/control` by the step below: control is private and published nowhere (ADR 0045 item 3, "Control stays private"), so a checkout at a ref is the only way to lay it. The FLOOR is v0.13.15,
