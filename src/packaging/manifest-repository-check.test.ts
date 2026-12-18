@@ -86,7 +86,7 @@ test("#1536 THE WORKFLOW CALLS IT: release.yml runs the check with no `if:`, so 
   assert.doesNotMatch(WORKFLOW.slice(stepStart, step), /\n\s+if:/,
     "the check carries an `if:`, so some path -- a rehearsal -- can skip it");
   const refuse = WORKFLOW.indexOf("- name: Refuse to publish unless");
-  const call = WORKFLOW.indexOf("uses: a11ign/toolchain/.github/workflows/release-per-merge.yml@");
+  const call = WORKFLOW.indexOf("uses: hey-proxie/toolchain/.github/workflows/release-per-merge.yml@");
   assert.ok(refuse !== -1 && call !== -1, "release.yml's guard step or the call to the called workflow moved; re-read this test");
   assert.ok(step < refuse && step < call,
     "the manifest check must run before the guard step and before the call that publishes, or the registry answers first");
