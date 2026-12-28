@@ -97,7 +97,7 @@
   },
   "devDependencies": {
     "@a11ign/control": "0.1.0",
-    "@a11ign/toolchain": "0.17.2",
+    "@a11ign/toolchain": "0.17.4",
     "@changesets/cli": "3.2.0",
     "@guidepup/guidepup": "0.35.0",
     "@rstest/core": "^0.12.3",
