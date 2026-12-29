@@ -28,7 +28,7 @@ import { assertManifestMatchesCases } from "./manifest-matches-cases.mjs";
 import { hasUsableCaptureFiles } from "./capture-resume.mjs";
 // #1497: whether the bad capture holds a reading at all, asked before a signal is called blind.
 import { unmeasuredEvidence } from "./signal-evidence-measured.mjs";
-import { unmeasuredControl } from "./signal-evidence-measured.mjs";
+import { discriminatingVerdict } from "./signal-evidence-measured.mjs";
 import { refuseUnknownFlags, flagValue } from "@a11ign/screenreader-fleet/cli-flags";
 import { readCapture as readCaptureFile } from "../capture/evidence-diff.ts";
 import { datasetRoot, captureRoot } from "../dataset-paths.ts";
@@ -168,9 +168,7 @@ export function checkCase(testCase) {
     return { id: testCase.id, verdict: "BLIND", good, bad };
   }
   // A11-1105: nor is a good capture that holds no reading a passed control.
-  const unchecked = unmeasuredControl(good, testCase.badSignal);
-  if (unchecked) return { id: testCase.id, verdict: "NO CAPTURES", unmeasured: unchecked, side: "good" };
-  return { id: testCase.id, verdict: "OK" };
+  return discriminatingVerdict(testCase.id, good, testCase.badSignal);
 }
 
 /**

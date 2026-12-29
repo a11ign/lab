@@ -13,7 +13,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { stripComments } from "@a11ign/toolchain/lib/source-text";
-import { unmeasuredControl, unmeasuredEvidence, UNMEASURED_EVIDENCE } from "./signal-evidence-measured.mjs";
+import { discriminatingVerdict, unmeasuredEvidence, UNMEASURED_EVIDENCE } from "./signal-evidence-measured.mjs";
 import { signalMatches } from "./case-matrix.mjs";
 import { SIGNAL_TYPES } from "./signal-predicates.mjs";
 
@@ -148,7 +148,7 @@ test("A11-1105: a silent press, a page with no link and no probe are not holes",
   for (const type of PRESS_SIGNALS) {
     for (const shape of [silent, noLink, capture(undefined)]) {
       assert.equal(unmeasuredEvidence(shape, { type }), null, type);
-      assert.equal(unmeasuredControl(shape, { type }), null, type);
+      assert.deepEqual(discriminatingVerdict("case", shape, { type }), { id: "case", verdict: "OK" }, type);
     }
   }
 });
@@ -163,17 +163,20 @@ test("A11-1105: a probe that failed outright is a HOLE too, though it names no l
 
 test("A11-1105: a GOOD capture whose press was not measured has not shown its signal quiet", () => {
   for (const type of PRESS_SIGNALS) {
-    assert.ok(String(unmeasuredControl(timedOut, { type })).includes(TIMED_OUT), type);
+    const result = discriminatingVerdict("case", timedOut, { type });
+    assert.equal(result.verdict, "NO CAPTURES", type);
+    assert.equal(result.side, "good", type);
+    assert.ok(String(result.unmeasured).includes(TIMED_OUT), type);
   }
-  assert.equal(unmeasuredControl(timedOut, { type: "structure-empty" }), null, "not read from the press");
-  assert.equal(unmeasuredControl(BASE_BAD, SIGNAL), null, "only the press: a missing next focus is left as it was");
+  const ok = { id: "case", verdict: "OK" };
+  assert.deepEqual(discriminatingVerdict("case", timedOut, { type: "structure-empty" }), ok, "not read from the press");
+  assert.deepEqual(discriminatingVerdict("case", BASE_BAD, SIGNAL), ok, "only the press: a missing next focus is left");
 });
 
-test("A11-1105 WIRING: checkCase asks about the good capture before it says OK", () => {
+test("A11-1105 WIRING: a signal that fired on the bad capture alone takes its verdict from the good one", () => {
   const source = stripComments(readFileSync(new URL("./check-signals.mjs", import.meta.url), "utf8"));
   const start = source.indexOf("export function checkCase(");
   const body = source.slice(start, source.indexOf("\n}\n", start));
-  const asked = body.indexOf("unmeasuredControl(good, testCase.badSignal)");
-  assert.ok(asked > 0 && asked < body.indexOf('verdict: "OK"'), "asked before OK");
-  assert.match(body, /verdict: "NO CAPTURES", unmeasured: unchecked, side: "good"/);
+  assert.match(body, /return discriminatingVerdict\(testCase\.id, good, testCase\.badSignal\);/);
+  assert.doesNotMatch(body, /verdict: "OK"/, "no second way to OK that skips the question");
 });

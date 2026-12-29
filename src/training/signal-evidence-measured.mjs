@@ -25,7 +25,7 @@
  *
  * A11-1105: a press that timed out is the same kind of hole for every signal read from it. The worker records
  * `announced: null` with why, and `""` only for a press that was heard out and said nothing. No signal fires on
- * such a capture, so on a GOOD one the silence proves nothing either (`unmeasuredControl`).
+ * such a capture, so on a GOOD one the silence proves nothing either (`discriminatingVerdict`).
  */
 
 /**
@@ -80,11 +80,13 @@ export function unmeasuredEvidence(capture, signal) {
 const READ_FROM_THE_PRESS = new Set(["link-status-silent", "route-title-stale", "skip-link-inert"]);
 
 /**
- * Why a signal that stayed quiet on the GOOD capture has not been shown to be quiet there, or null when it has.
- * @param {any} capture
+ * The verdict for a signal that fired on the bad capture and stayed quiet on the good one. `OK` only when the
+ * quiet was measured: a good capture whose press was not is the same hole, reported in the same category.
+ * @param {string} id
+ * @param {any} good
  * @param {{ type?: string } | null | undefined} signal
- * @returns {string | null}
  */
-export function unmeasuredControl(capture, signal) {
-  return READ_FROM_THE_PRESS.has(String(signal?.type ?? "")) ? unmeasuredPress(capture) : null;
+export function discriminatingVerdict(id, good, signal) {
+  const unmeasured = READ_FROM_THE_PRESS.has(String(signal?.type ?? "")) ? unmeasuredPress(good) : null;
+  return unmeasured ? { id, verdict: "NO CAPTURES", unmeasured, side: "good" } : { id, verdict: "OK" };
 }
