@@ -278,6 +278,12 @@ function isRouteAnnouncementLeak(fieldPath: string, key: string, record: Record<
   return fieldPath === "interaction.formChanges" && key === "after" && record?.kind === "route";
 }
 
+/** The `routeChange` fields where `null` means the reading was not taken, and `""` that nothing was said (A11-1105). */
+const NULL_IS_NOT_MEASURED = new Set(["announced", "nextFocusAfter"]);
+
+/** In capitals because `normalise` lowercases, so nothing NVDA said can compare equal to it. */
+const NOT_MEASURED = "NOT MEASURED";
+
 /**
  * A field's comparable value, keyed so the two fields this gate must not compare literally — `control`
  * and the route-announcement leak above — can be adjusted without a second copy of the `normalise` call
@@ -288,6 +294,9 @@ function isRouteAnnouncementLeak(fieldPath: string, key: string, record: Record<
  * @returns {string}
  */
 function normaliseValue(key: string, value: unknown, fieldPath: string, record: Record<string, unknown> | null | undefined): string {
+  if (value === null && fieldPath === "interaction.routeChange" && NULL_IS_NOT_MEASURED.has(key)) {
+    return NOT_MEASURED;
+  }
   const normalised = normalise(value);
   if (key === "control") return stripVisitedState(normalised);
   if (isRouteAnnouncementLeak(fieldPath, key, record, normalised)) return "";
