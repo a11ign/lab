@@ -13,7 +13,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { stripComments } from "@a11ign/toolchain/lib/source-text";
-import { unmeasuredEvidence, UNMEASURED_EVIDENCE } from "./signal-evidence-measured.mjs";
+import { unmeasuredControl, unmeasuredEvidence, UNMEASURED_EVIDENCE } from "./signal-evidence-measured.mjs";
 import { signalMatches } from "./case-matrix.mjs";
 import { SIGNAL_TYPES } from "./signal-predicates.mjs";
 
@@ -101,7 +101,7 @@ test("#1497: NOT APPLICABLE is not UNMEASURED -- those stay the signal's own bus
     ["the first link is not a skip link", capture({ ...route(null, "visited"), control: "Home, link" })],
   ];
   for (const [label, shape] of cases) assert.equal(unmeasuredEvidence(shape, SIGNAL), null, label);
-  assert.equal(unmeasuredEvidence(BASE_BAD, { type: "route-title-stale" }), null,
+  assert.equal(unmeasuredEvidence(BASE_BAD, { type: "structure-empty" }), null,
     "a signal type this module does not answer for is never called unmeasured");
 });
 
@@ -122,4 +122,58 @@ test("#1497 WIRING: checkCase asks before it says BLIND, and a hole keeps the NO
   assert.ok(asked > 0 && blind > 0, "both the question and the BLIND verdict are in checkCase");
   assert.ok(asked < blind, "the bad capture is asked whether it holds a reading BEFORE the signal is called blind");
   assert.match(body, /verdict: "NO CAPTURES", unmeasured/, "a hole keeps the category --require-complete fails on");
+});
+
+// A11-1105: the link press timed out. The worker records `announced: null` with why; `""` stays silence.
+const PRESS_SIGNALS = ["link-status-silent", "route-title-stale", "skip-link-inert"];
+const TIMED_OUT = "not measured: route timed out after 5000ms";
+const timedOut = capture({ control: SKIP_LINK, titleBefore: "Archive", titleAfter: "Archive",
+  headingBefore: "Reference note 01", headingAfter: "Reference note 02",
+  nextFocusAfter: "News and updates, link, focused, linked", announced: null, error: TIMED_OUT });
+
+test("A11-1105: a press that was not measured is a HOLE for every signal read from it", () => {
+  for (const type of PRESS_SIGNALS) {
+    assert.equal(signalMatches(timedOut, { type }), false, `${type}: the premise -- the gate would say BLIND`);
+    const reason = String(unmeasuredEvidence(timedOut, { type }));
+    assert.ok(reason.includes(SKIP_LINK), `${type}: the reason names the control: ${reason}`);
+    assert.ok(reason.includes(TIMED_OUT), `${type}: and the recorded error: ${reason}`);
+  }
+  const unexplained = capture({ control: "Home, link", announced: null });
+  assert.match(String(unmeasuredEvidence(unexplained, { type: "link-status-silent" })), /no error recorded/);
+});
+
+test("A11-1105: a silent press, a page with no link and no probe are not holes", () => {
+  const silent = capture(route("News and updates, link, focused, linked", ""));
+  const noLink = capture({ ...route(null, ""), control: null });
+  for (const type of PRESS_SIGNALS) {
+    for (const shape of [silent, noLink, capture(undefined)]) {
+      assert.equal(unmeasuredEvidence(shape, { type }), null, type);
+      assert.equal(unmeasuredControl(shape, { type }), null, type);
+    }
+  }
+});
+
+test("A11-1105: a probe that failed outright is a HOLE too, though it names no link", () => {
+  const failed = capture({ control: null, nextFocusAfter: null, announced: null, error: "timeout" });
+  for (const type of PRESS_SIGNALS) {
+    assert.equal(unmeasuredEvidence(failed, { type }),
+      "the probe failed and recorded no announcement (timeout)", type);
+  }
+});
+
+test("A11-1105: a GOOD capture whose press was not measured has not shown its signal quiet", () => {
+  for (const type of PRESS_SIGNALS) {
+    assert.ok(String(unmeasuredControl(timedOut, { type })).includes(TIMED_OUT), type);
+  }
+  assert.equal(unmeasuredControl(timedOut, { type: "structure-empty" }), null, "not read from the press");
+  assert.equal(unmeasuredControl(BASE_BAD, SIGNAL), null, "only the press: a missing next focus is left as it was");
+});
+
+test("A11-1105 WIRING: checkCase asks about the good capture before it says OK", () => {
+  const source = stripComments(readFileSync(new URL("./check-signals.mjs", import.meta.url), "utf8"));
+  const start = source.indexOf("export function checkCase(");
+  const body = source.slice(start, source.indexOf("\n}\n", start));
+  const asked = body.indexOf("unmeasuredControl(good, testCase.badSignal)");
+  assert.ok(asked > 0 && asked < body.indexOf('verdict: "OK"'), "asked before OK");
+  assert.match(body, /verdict: "NO CAPTURES", unmeasured: unchecked, side: "good"/);
 });

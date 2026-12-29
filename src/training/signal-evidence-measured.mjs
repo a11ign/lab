@@ -22,7 +22,25 @@
  * NOT A SECOND COPY OF `skipLinkIsInert`. That predicate says "no claim" for both "not measured" and "focus
  * went somewhere silent"; this separates the one case where the probe demonstrably did its part -- followed
  * a skip link -- and then recorded no reading at all.
+ *
+ * A11-1105: a press that timed out is the same kind of hole for every signal read from it. The worker records
+ * `announced: null` with why, and `""` only for a press that was heard out and said nothing. No signal fires on
+ * such a capture, so on a GOOD one the silence proves nothing either (`unmeasuredControl`).
  */
+
+/**
+ * Why the link press was not measured, or null when it was, or when there was nothing to press. It does not ask
+ * which link: a press that timed out holds no reading for any signal. A probe that failed outright records no
+ * `control`, and its `null` is no reading either.
+ * @param {any} capture
+ * @returns {string | null}
+ */
+function unmeasuredPress(capture) {
+  const route = capture?.interaction?.routeChange;
+  if (route?.announced !== null) return null;
+  const tried = route.control ? `pressed ${JSON.stringify(String(route.control))}` : "failed";
+  return `the probe ${tried} and recorded no announcement (${route.error ?? "no error recorded"})`;
+}
 
 /**
  * Per signal type: why the bad capture's evidence for it was not measured, or null when it was measured, or
@@ -30,7 +48,11 @@
  * @type {Readonly<Record<string, (capture: any) => string | null>>}
  */
 export const UNMEASURED_EVIDENCE = Object.freeze({
+  "link-status-silent": unmeasuredPress,
+  "route-title-stale": unmeasuredPress,
   "skip-link-inert": (/** @type {any} */ capture) => {
+    const unpressed = unmeasuredPress(capture);
+    if (unpressed) return unpressed;
     const route = capture?.interaction?.routeChange;
     // The predicate's own applicability gates: no route probe, an error, or no link reached is a different
     // story from "followed the skip link and read nothing". `navigated` is not read (#250: a tautology).
@@ -52,4 +74,17 @@ export function unmeasuredEvidence(capture, signal) {
   const decide = /** @type {Record<string, (capture: any) => string | null>} */ (UNMEASURED_EVIDENCE)[
     String(signal?.type ?? "")];
   return decide ? decide(capture) : null;
+}
+
+/** The signal types read from the link press. */
+const READ_FROM_THE_PRESS = new Set(["link-status-silent", "route-title-stale", "skip-link-inert"]);
+
+/**
+ * Why a signal that stayed quiet on the GOOD capture has not been shown to be quiet there, or null when it has.
+ * @param {any} capture
+ * @param {{ type?: string } | null | undefined} signal
+ * @returns {string | null}
+ */
+export function unmeasuredControl(capture, signal) {
+  return READ_FROM_THE_PRESS.has(String(signal?.type ?? "")) ? unmeasuredPress(capture) : null;
 }

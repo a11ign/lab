@@ -52,3 +52,19 @@ test("a visited-announcement leak alongside a real content difference is still C
     { interaction: { routeChange: routeAfter } },
   ).verdict, "CHANGED", "stripping the leaked announcement must not hide an unrelated change on the same object");
 });
+
+// A11-1105: `null` is a reading that was not taken and `""` is silence, so the two are different evidence.
+const press = (fields: Record<string, unknown>) => ({ interaction: { routeChange:
+  { control: "Permits, link", titleBefore: "Permits", titleAfter: "Permits", ...fields } } });
+
+test("a reading that was not taken is never the same as silence (A11-1105)", () => {
+  for (const field of ["announced", "nextFocusAfter"]) {
+    const unmeasured = press({ [field]: null });
+    const silent = press({ [field]: "" });
+    assert.equal(compareCapture(silent, unmeasured).verdict, "CHANGED", `${field}: "" to null`);
+    assert.equal(compareCapture(unmeasured, silent).verdict, "CHANGED", `${field}: null to ""`);
+    assert.equal(compareCapture(unmeasured, press({ [field]: null })).verdict, "SAME", `${field}: null to null`);
+  }
+  // The visited leak strips to "", which is silence and so still differs from a press never measured.
+  assert.equal(compareCapture(press({ announced: null }), press({ announced: "visited" })).verdict, "CHANGED");
+});
