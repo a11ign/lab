@@ -12,7 +12,8 @@ import { join } from "node:path";
 
 import { scratchDir } from "../fleet/scratch-dir.ts";
 import { fleetRequested } from "../fleet/fleet-job.ts";
-import { LOCAL_CAPTURE_ATTEMPTS, captureOnLocalWorkers, captureVerified } from "./capture-local-vm.ts";
+import { CAPTURE_CLIENT_TIMEOUT_MS } from "@a11ign/screenreader-fleet/worker-http";
+import { LOCAL_CAPTURE_ATTEMPTS, captureOnLocalWorkers, captureVerified, localCaptureTimeoutMs } from "./capture-local-vm.ts";
 import { beginRun, readProgress } from "./capture-progress.mjs";
 
 const TITLE = "Aquarium 001 schedule";
@@ -117,4 +118,18 @@ test("a case that fails is named, the rest are kept, and the run throws with the
   await assert.rejects(r.go(), /1 case\(s\) failed\. The completed captures were kept; see npm run training:status, and re-run with --resume --no-cache/);
   assert.ok(existsSync(join(r.captureRoot, "a.good.json")) && !existsSync(join(r.captureRoot, "b.good.json")));
   assert.equal(readProgress(r.root)!.cases.b.status, "failed");
+});
+
+test("the local capture limit is the shared client's, unless DATASET_CAPTURE_TIMEOUT_MS names another", () => {
+  // A shared value unlike today's: the old hardcoded 620 000 equals the shared limit of the fleet release named here, so comparing with that constant alone could not fail.
+  assert.equal(localCaptureTimeoutMs(undefined, 820_000), 820_000);
+  assert.equal(localCaptureTimeoutMs("", 820_000), 820_000, "an empty variable is not set");
+  assert.equal(localCaptureTimeoutMs("900000", 820_000), 900_000);
+});
+
+test("a local run records the limit it captures with in its progress file", async () => {
+  const r = run(["a"], [vm(1)], () => GOOD);
+  servePages(r.pageRoot, ["a"]);
+  await r.go();
+  assert.equal(readProgress(r.root)!.captureTimeoutMs, localCaptureTimeoutMs(process.env.DATASET_CAPTURE_TIMEOUT_MS, CAPTURE_CLIENT_TIMEOUT_MS));
 });

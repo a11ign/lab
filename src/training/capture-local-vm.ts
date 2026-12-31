@@ -14,7 +14,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { leaseWorker, leaseWorkerPool, guestReachableUrl, isAfterRun } from "@a11ign/screenreader-fleet";
-import { requestJson } from "@a11ign/screenreader-fleet/worker-http";
+import { CAPTURE_CLIENT_TIMEOUT_MS, requestJson } from "@a11ign/screenreader-fleet/worker-http";
 import { captureTolerantly } from "@a11ign/screenreader-fleet/capture-client";
 import { assertFleetRunsThisCheckout } from "@a11ign/screenreader-fleet/worker-code-check";
 import { captureFilePath, rejectedCaptureFilePath } from "../capture/evidence-diff.ts";
@@ -23,8 +23,11 @@ import { cacheDecision, cacheKey, hashPageDir, stampProvenance } from "./capture
 import { isEvidence, rejectionReason, runOutcome } from "./capture-decisions.mjs";
 import type { RunRecorder } from "./capture-progress.mjs";
 
-/** The per-capture ceiling of a local run: above the worker's own hard timeout, or the host gives up before the guest can say why (`budget-ladder.test.ts`). */
-const CAPTURE_TIMEOUT_MS = Number(process.env.DATASET_CAPTURE_TIMEOUT_MS || 620_000);
+/** A local run waits as long as the shared capture client does, unless the person's `DATASET_CAPTURE_TIMEOUT_MS` says otherwise. */
+export function localCaptureTimeoutMs(override: string | undefined, shared: number): number {
+  return Number(override || shared);
+}
+const CAPTURE_TIMEOUT_MS = localCaptureTimeoutMs(process.env.DATASET_CAPTURE_TIMEOUT_MS, CAPTURE_CLIENT_TIMEOUT_MS);
 /** Three attempts at a variant the evidence check rejects or the worker loses. */
 export const LOCAL_CAPTURE_ATTEMPTS = 3;
 
