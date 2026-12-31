@@ -371,6 +371,8 @@ test("the own-ceiling scan refuses a copied number and accepts the shared consta
   const shared = `const CAPTURE_TIMEOUT_MS = localCaptureTimeoutMs(process.env.DATASET_CAPTURE_TIMEOUT_MS, CAPTURE_CLIENT_TIMEOUT_MS);\n${send}`;
   assert.deepEqual(ownCeilings(copied), [620_000]);
   assert.deepEqual(ownCeilings(shared), []);
+  const half = CAPTURE_HARD_TIMEOUT_DEFAULT_MS / 2;
+  assert.deepEqual(ownCeilings(`captureTolerantly({ timeoutMs: ${half} });`), [half], "half the hard timeout is already a capture's ceiling");
 });
 
 /** The capture ceilings a source declares as numbers. An unresolvable name is the shared constant's, and under half the hard timeout is a page fetch or a probe, not a capture. */
