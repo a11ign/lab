@@ -29,6 +29,7 @@ import {
   activationDeadline,
   WORST_CASE_STARTUP_MS,
 } from "@a11ign/screenreader-worker/capture-pure";
+import { CAPTURE_CLIENT_TIMEOUT_MS } from "@a11ign/screenreader-fleet/worker-http";
 import { workerSource } from "../packaging/laid-worker.ts";
 import { sourceFiles } from "../../../worker-fleet/src/source-walk.ts";
 
@@ -290,6 +291,9 @@ test("the shared client ceiling covers desktop preparation PLUS the hard timeout
     `the client waits ${ceilingMs} ms, but the worker's own worst case is ${DESKTOP_PREPARE_MS} ms of desktop `
     + `preparation PLUS ${CAPTURE_HARD_TIMEOUT_DEFAULT_MS} ms of capture = ${worstCaseServerMs} ms, `
     + `sequentially. A client that gives up first reports legitimate worker-side work as a client failure.`);
+  // The clients import the constant from the INSTALLED fleet, which nothing above reads: the laid source and the package.json range can drift apart.
+  assert.ok(CAPTURE_CLIENT_TIMEOUT_MS > worstCaseServerMs,
+    `the installed fleet's client waits ${CAPTURE_CLIENT_TIMEOUT_MS} ms, below the worker's worst case of ${worstCaseServerMs} ms`);
 });
 
 /**
@@ -328,7 +332,7 @@ test("a moved capture client takes its budget from its wait and declares no per-
 });
 
 /**
- * No client may declare its OWN capture ceiling below the worker's TRUE worst case.
+ * No client may declare a capture ceiling of its OWN: it takes the shared one, which the tests above hold above the worker's true worst case.
  *
  * The ladder test at the top reads ONE hardcoded path, so it could not see that seven clients capped at
  * 300-320 s against a 520 s hard timeout: `compare-workers`, `bench-capture`, `evidence-check`,
@@ -346,31 +350,35 @@ test("a moved capture client takes its budget from its wait and declares no per-
  * Matches `timeoutMs:` as well as `AbortSignal.timeout(...)`, because every one of the seven used the
  * former and neither existing pattern looked for it.
  *
- * The bound is `DESKTOP_PREPARE_MS + hard timeout`, not the hard timeout alone —
- * architecture-audit.md §14.5 item 2 — because `runCapture` (server.mjs) spends up to that much time
- * clearing the desktop BEFORE the hard-timeout-wrapped attempt even starts. A per-client check against
- * the hard timeout alone would pass a client that repeats the exact defect this file's own history
- * records: `DATASET_CAPTURE_TIMEOUT_MS` sat at 560 s, above 520 s and below the true 580 s.
+ * Every number is refused, not only one that is too low today: `DATASET_CAPTURE_TIMEOUT_MS` defaulted to a number that was
+ * above the worker's worst case when it was written, and stayed there when the worker's hard timeout rose past it.
  */
-test("no capture client declares its own ceiling below the worker's TRUE worst case (prepare + hard timeout)", () => {
+test("no capture client declares a capture ceiling as a number of its own", () => {
   const clients = captureClients();
   assert.ok(clients.length >= 3, `only found ${clients.length} capture clients; the discovery walk is broken`);
-  const worstCaseServerMs = DESKTOP_PREPARE_MS + CAPTURE_HARD_TIMEOUT_DEFAULT_MS;
 
   for (const [name, src] of clients) {
-    for (const [, argument] of src.matchAll(/(?:timeoutMs:\s*|AbortSignal\.timeout\(\s*)([A-Za-z0-9_]+)/g)) {
-      // Unresolvable means it comes from the shared constant, asserted above. A short page fetch is not a
-      // capture ceiling, so anything under half the hard timeout is out of scope for this check.
-      const ms = resolveMs(src, argument);
-      if (ms === null || ms < CAPTURE_HARD_TIMEOUT_DEFAULT_MS / 2) continue;
-      assert.ok(ms > worstCaseServerMs,
-        `${name} declares its own ${ms} ms capture ceiling, below the worker's true worst case of `
-        + `${DESKTOP_PREPARE_MS} ms desktop preparation + ${CAPTURE_HARD_TIMEOUT_DEFAULT_MS} ms hard `
-        + `timeout = ${worstCaseServerMs} ms. Import CAPTURE_CLIENT_TIMEOUT_MS from worker-http.mjs `
-        + `instead of declaring a local one.`);
-    }
+    const [ms] = ownCeilings(src);
+    assert.equal(ms, undefined,
+      `${name} declares its own ${ms} ms capture ceiling. Import CAPTURE_CLIENT_TIMEOUT_MS from @a11ign/screenreader-fleet/worker-http `
+      + "instead: a copied number is right only until the worker's hard timeout moves.");
   }
 });
+
+test("the own-ceiling scan refuses a copied number and accepts the shared constant", () => {
+  const send = "captureTolerantly({ timeoutMs: CAPTURE_TIMEOUT_MS });";
+  const copied = `const CAPTURE_TIMEOUT_MS = Number(process.env.DATASET_CAPTURE_TIMEOUT_MS || 620_000);\n${send}`;
+  const shared = `const CAPTURE_TIMEOUT_MS = localCaptureTimeoutMs(process.env.DATASET_CAPTURE_TIMEOUT_MS, CAPTURE_CLIENT_TIMEOUT_MS);\n${send}`;
+  assert.deepEqual(ownCeilings(copied), [620_000]);
+  assert.deepEqual(ownCeilings(shared), []);
+});
+
+/** The capture ceilings a source declares as numbers. An unresolvable name is the shared constant's, and under half the hard timeout is a page fetch or a probe, not a capture. */
+function ownCeilings(src: string): number[] {
+  return [...src.matchAll(/(?:timeoutMs:\s*|AbortSignal\.timeout\(\s*)([A-Za-z0-9_]+)/g)]
+    .map(([, argument]) => resolveMs(src, argument))
+    .filter((ms): ms is number => ms !== null && ms >= CAPTURE_HARD_TIMEOUT_DEFAULT_MS / 2);
+}
 
 /** A literal, or a `const NAME = <number>` / `Number(process.env.X || <number>)` in the same file. */
 function resolveMs(src: string, argument: string): number | null {
