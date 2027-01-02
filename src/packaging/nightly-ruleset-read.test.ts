@@ -230,16 +230,31 @@ test("#2120: a failure is CANNOT_TELL and LOUD, and names where to look for whic
 
 // --- the identity, which is the thing #2120 said to settle before building --------------------------------
 
+/** The script that replaced the action (A11-877), as a command the step RUNS and not a token inside an `echo`. */
+const EXCHANGE_SCRIPT = /^node\s+scripts\/octo-sts-exchange\.ts\s+(?!.*--revoke)/;
+
+type Minting = { index: number; step: Step; identity: string | undefined; scope: string | undefined };
+
+/** The step that mints the read's token, either way: the action's `with:` or the script's flags. */
+function mintingStep(job: Job): Minting {
+  const found = (job.steps ?? []).flatMap((step, index): Minting[] => {
+    if (step.uses?.startsWith("octo-sts/action@")) return [{ index, step, identity: step.with?.identity, scope: step.with?.scope }];
+    const exchange = commands(step.run ?? "").find((line) => EXCHANGE_SCRIPT.test(line));
+    const flag = (name: string) => new RegExp(`\\s--${name}=(\\S+)`).exec(exchange ?? "")?.[1];
+    return exchange ? [{ index, step, identity: flag("identity"), scope: flag("scope") }] : [];
+  });
+  assert.equal(found.length, 1, `positive control: \`${JOB}\` mints through octo-sts/action or scripts/octo-sts-exchange.ts, in one step`);
+  return found[0]!;
+}
+
 test("#4195: the per-repository read is made with the Octo STS token, minted by a step of this job, and answers for the app", () => {
   // `BINDS_ME` is identity-scoped by construction: `current_user_can_bypass` answers FOR THE ASKING IDENTITY ONLY. Until #4195 the identity was
   // the PAT behind `A11IGN_BOT_TOKEN`; the nightly now mints an installation token from an ORGANISATION policy, because the PAT's owner is not the
   // only identity that completes merges (measured over 40 merged PRs: four do). The settings table that kept the stored token was retired at #4486 (see the end of this file).
   const job = readJob();
-  const mint = (job.steps ?? []).findIndex((step) => step.uses?.startsWith("octo-sts/action@"));
-  assert.notEqual(mint, -1, "positive control: the job mints through octo-sts/action");
-  const minting = job.steps![mint]!;
-  assert.equal(minting.with?.identity, "nightly-ruleset-read-org", "the identity names the organisation policy in a11ign/.github");
-  assert.equal(minting.with?.scope, "a11ign", "an organisation policy is asked for by the organisation, not by one repository");
+  const { index: mint, step: minting, identity, scope } = mintingStep(job);
+  assert.equal(identity, "nightly-ruleset-read-org", "the identity names the organisation policy in a11ign/.github");
+  assert.equal(scope, "a11ign", "an organisation policy is asked for by the organisation, not by one repository");
   assert.ok(mint < (job.steps ?? []).findIndex((step) => (step.run ?? "").includes(GUARD)), "the mint comes before the step that reads with its token");
   const step = readStep();
   assert.equal(step.env?.OCTO_TOKEN, `\${{ steps.${minting.id}.outputs.token }}`,
